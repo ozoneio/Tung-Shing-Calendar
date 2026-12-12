@@ -1,0 +1,16 @@
+{
+  "name": "tungshing",
+  "private": true,
+  "description": "通胜 Tung Shing — a daily Chinese almanac, served as a static site on GitHub Pages.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "serve": "python -m http.server 8137",
+    "build:hant": "node tools/build-hant.mjs",
+    "build:icons": "node tools/build-icons.mjs"
+  },
+  "devDependencies": {
+    "lucide-static": "^1.90.0",
+    "opencc-js": "^1.0.5"
+  }
+}
