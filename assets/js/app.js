@@ -63,6 +63,8 @@ state.view = { y: state.sel.y, m: state.sel.m };
 const isEn = () => state.lang === 'en';
 const out = (html) => (state.lang === 'hant' ? toHant(html) : html);
 const ui = (key) => UI[key][isEn() ? 'en' : 'zh'];
+// Chinese that stays on the page in every language (the lunar column, seals).
+const zhLang = () => (state.lang === 'hant' ? 'zh-Hant' : 'zh-Hans');
 
 // Almanac vocabulary: activities, deities, officers, signs, terms, festivals.
 const term = (t) => (isEn() ? gloss(t) || t : t);
@@ -88,14 +90,22 @@ function termList(list, kind, scope) {
     .join('');
 }
 
+const isGood = (word) => word === '吉' || word === '黄道';
 const luck = (word) =>
-  `<em class="luck ${word === '吉' || word === '黄道' ? 'good' : 'bad'}">${esc(isEn() ? LUCK_EN[word] ?? word : word)}</em>`;
+  `<em class="luck ${isGood(word) ? 'good' : 'bad'}">${esc(isEn() ? LUCK_EN[word] ?? word : word)}</em>`;
 
 const clashHTML = (chong) =>
   isEn()
     ? `Clashes ${esc(term(chong.animal))} <small>(${esc(en.ganZhi(chong.ganZhi))})</small>`
     : `冲${esc(chong.animal)}<small>(${esc(chong.ganZhi)})</small>`;
-const shaHTML = (sha) => (isEn() ? `Sha ${esc(dirName(sha).toLowerCase())}` : `煞${esc(A.normDir(sha))}`);
+const shaHTML = (sha) => (isEn() ? `sha ${esc(dirName(sha).toLowerCase())}` : `煞${esc(A.normDir(sha))}`);
+
+// A square seal: 宜 in cinnabar, 忌 in ink. The character stays Chinese in
+// every language; English adds its meaning beside it.
+const seal = (kind, size = '') =>
+  `<span class="seal ${kind}${size ? ` ${size}` : ''}"><b lang="${zhLang()}" aria-hidden="${isEn()}">${kind === 'yi' ? '宜' : '忌'}</b>${
+    isEn() ? `<span class="seal-en">${kind === 'yi' ? 'Do' : 'Avoid'}</span>` : ''
+  }</span>`;
 
 function moonSVG(lunarDay) {
   const r = 10, c = 12;
@@ -109,146 +119,82 @@ function moonSVG(lunarDay) {
 }
 
 // ── the day sheet ───────────────────────────────────────────────────
+// Two vertical columns ruled in red, as on a printed almanac page: the
+// pillars, then the lunar date. Beside them the tear-off numeral, then 宜 / 忌.
 function sheetHTML(day) {
   const E = isEn();
   const L = day.lunar;
-  const tags = [day.jieqi.today, ...day.festivals].filter(Boolean);
   const huang = day.pathType === '黄道';
-  const pillars = E
-    ? [`${en.ganZhi(day.ganzhi.year)} year`, `${en.ganZhi(day.ganzhi.month)} month`, `${en.ganZhi(day.ganzhi.day)} day`]
-    : [`${day.ganzhi.year}年`, `${day.ganzhi.month}月`, `${day.ganzhi.day}日`];
+  const tags = [day.jieqi.today, ...day.festivals].filter(Boolean);
+  const vert = (s) => [...s].map((c) => `<span>${esc(c)}</span>`).join('');
+  const pillarsZh = [`${day.ganzhi.year}年`, `${day.ganzhi.month}月`, `${day.ganzhi.day}日`];
+  const pillarsEn = `${en.ganZhi(day.ganzhi.year)} year, ${en.ganZhi(day.ganzhi.month)} month, ${en.ganZhi(day.ganzhi.day)} day`;
+  const lunarText = E ? `${cap(en.lunarMonth(L.monthNum, L.leap))}, day ${L.dayNum}` : `农历${L.month}${L.day}`;
+  const jq = day.jieqi.next;
+  const nextTerm = E
+    ? `${esc(term(jq.name))} ${jq.days === 1 ? 'tomorrow' : `in ${jq.days} days`}`
+    : `${esc(jq.name)} · ${jq.days === 1 ? '明日' : `${jq.days}天后`}`;
+
   return `
-    <div class="binding"><span class="b-yr">${day.y}</span><span class="b-mid">${E ? 'Tung Shing' : '通胜日历'}</span><span class="b-end">${E ? `Year of the ${esc(gloss(L.zodiac))}` : `${esc(L.zodiac)}年`}</span></div>
-    <div class="perf" aria-hidden="true"></div>
-    <div class="sheet-head"><span class="sheet-month">${E ? MONTH_EN[day.m - 1] : monthZh(day.m)}</span></div>
-    <div class="stamp ${huang ? 'huang' : 'hei'}"><b>${esc(term(day.pathType))}</b><span>${esc(term(day.tianShen))}</span></div>
-    <div class="sheet-main">
-      <p class="v pillars">${pillars.map((p) => `<span>${esc(p)}</span>`).join('')}</p>
-      <p class="daynum${day.red ? ' red' : ''}">${day.d}</p>
-      <p class="v lunar-date">${
-        E
-          ? `<span>${esc(cap(en.lunarMonth(L.monthNum, L.leap)))}</span><b>Day ${L.dayNum}</b>`
-          : `<span>${esc(L.month)}</span><b>${esc(L.day)}</b>`
-      }</p>
+    <div class="cols" lang="${zhLang()}" aria-hidden="true">
+      <p class="col pillars">${pillarsZh.map((p) => `<span class="pl">${vert(p)}</span>`).join('')}</p>
+      <p class="col lunar"><span class="lm">${vert(L.month)}</span><span class="ld">${vert(L.day)}</span></p>
     </div>
-    <p class="weekday">${E ? WEEK_EN[day.week] : `星期${WEEK_ZH[day.week]}`}</p>
-    ${tags.length ? `<ul class="tags">${tags.map((t) => `<li>${esc(term(t))}</li>`).join('')}</ul>` : ''}
+    <div class="date">
+      <p class="ym">${E ? `${MONTH_EN[day.m - 1]} ${day.y}` : `${day.y}年 ${monthZh(day.m)}`}</p>
+      <p class="num${day.red ? ' red' : ''}">${day.d}</p>
+      <p class="wk"><span>${E ? WEEK_EN[day.week] : `星期${WEEK_ZH[day.week]}`}</span>${tags.map((t) => `<span class="tag">${esc(term(t))}</span>`).join('')}</p>
+      <p class="sr">${esc(lunarText)}. ${esc(E ? pillarsEn : pillarsZh.join(' '))}.</p>
+      ${E ? `<p class="lunar-en">${esc(lunarText)}<br><span>${esc(pillarsEn)}</span></p>` : ''}
+      <ul class="marks">
+        <li class="path ${huang ? 'huang' : 'hei'}"><i aria-hidden="true"></i><b>${esc(term(day.pathType))}</b> ${esc(term(day.tianShen))}</li>
+        <li>${E ? `${esc(gloss(day.zhiXing))} day` : `${esc(day.zhiXing)}日`}</li>
+        <li>${clashHTML(day.chong)}, ${shaHTML(day.sha)}</li>
+        <li class="next-term">${E ? 'Next term: ' : '下一节气 '}${nextTerm}</li>
+      </ul>
+    </div>
     <div class="yiji">
-      <div class="yi"><span class="mark">${E ? 'Do' : '宜'}</span><ul>${termList(day.yi, 'yi', 'day')}</ul></div>
-      <div class="ji"><span class="mark">${E ? 'Avoid' : '忌'}</span><ul>${termList(day.ji, 'ji', 'day')}</ul></div>
-    </div>
-    <p class="sheet-foot">
-      <span>${clashHTML(day.chong)}</span>
-      <span>${shaHTML(day.sha)}</span>
-      <span>${E ? `${esc(gloss(day.zhiXing))} day` : `${esc(day.zhiXing)}日`}</span>
-      <span>${E ? `${esc(en.xiu(day.xiu.name))} mansion` : esc(day.xiu.full)}</span>
-    </p>`;
+      <div class="yj yi">${seal('yi', 'lg')}<ul>${termList(day.yi, 'yi', 'day')}</ul></div>
+      <div class="yj ji">${seal('ji', 'lg')}<ul>${termList(day.ji, 'ji', 'day')}</ul></div>
+    </div>`;
 }
 
 const restartAnim = (el, cls) => {
-  el.classList.remove('drop', 'settle', 'fade', 'turn');
+  el.classList.remove('fwd', 'back', 'fade', 'turn');
   void el.offsetWidth; // let the animation run again
   el.classList.add(cls);
 };
 
-// Forward: the old page tears off the pad. Back: the earlier page drops in.
-// dir null redraws in place (a language switch).
+// The page's one orchestrated motion: the sheet lifts away and the next one
+// settles in, up for a later day and down for an earlier one.
 function turnPage(dir, html) {
   const sheet = $('#sheet');
   const animate = dir !== null && motionOK() && sheet.childElementCount > 0;
-  if (animate && dir > 0) {
-    const wrap = sheet.parentNode;
-    wrap.querySelectorAll('.ghost').forEach((g, i, all) => { if (i < all.length - 2) g.remove(); });
-    const ghost = sheet.cloneNode(true);
-    ghost.removeAttribute('id');
-    ghost.removeAttribute('tabindex');
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.classList.remove('drop', 'settle', 'fade');
-    ghost.classList.add('ghost');
-    Object.assign(ghost.style, {
-      top: `${sheet.offsetTop}px`,
-      left: `${sheet.offsetLeft}px`,
-      width: `${sheet.offsetWidth}px`,
-      height: `${sheet.offsetHeight}px`,
-    });
-    wrap.appendChild(ghost);
-    ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
-    sheet.innerHTML = html;
-    restartAnim(sheet, 'settle');
-  } else {
-    sheet.innerHTML = html;
-    if (animate) restartAnim(sheet, dir < 0 ? 'drop' : 'fade');
-  }
+  sheet.innerHTML = html;
+  if (animate) restartAnim(sheet, dir > 0 ? 'fwd' : dir < 0 ? 'back' : 'fade');
 }
 
-// ── the luopan: twelve double hours around eight directions ─────────
-const C = 210;
-const P = (r, deg) => {
-  const a = ((deg - 90) * Math.PI) / 180;
-  return [+(C + r * Math.cos(a)).toFixed(2), +(C + r * Math.sin(a)).toFixed(2)];
-};
-const sector = (r1, r2, a1, a2) => {
-  const [x1, y1] = P(r2, a1), [x2, y2] = P(r2, a2), [x3, y3] = P(r1, a2), [x4, y4] = P(r1, a1);
-  return `M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z`;
-};
-const hourAngle = (i) => (i - 6) * 30; // 午 at the top
-
-function dialSVG(day, sel, showNow) {
+// ── the twelve double hours, as a ribbon from 23:00 to 23:00 ────────
+function hoursHTML(day, sel, showNow) {
   const E = isEn();
-  let s = `<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5"/></pattern></defs>`;
-
-  // directions ring (south on top) with the Later Heaven trigrams
-  A.DIRS.forEach((dir) => {
-    const a = A.dirAngle(dir);
-    const [nx, ny] = P(98, a), [tx, ty] = P(80, a);
-    s += `<path class="dir-seg" d="${sector(66, 112, a - 22.5, a + 22.5)}"/>
-      <text class="dn" x="${nx}" y="${ny}">${E ? DIR_SHORT[dir] : dir}</text><text class="tg" x="${tx}" y="${ty}">${A.TRIGRAMS[dir]}</text>`;
-  });
-
-  // gods ring: where joy, fortune and wealth sit today, and where 煞 lies
-  const shaDir = A.normDir(day.sha);
-  const sa = A.dirAngle(shaDir);
-  s += `<path class="sha-seg" d="${sector(112, 152, sa - 22.5, sa + 22.5)}"/>`;
-  s += `<circle class="ring" cx="${C}" cy="${C}" r="112"/><circle class="ring" cx="${C}" cy="${C}" r="152"/>`;
-  const byDir = {};
-  [...day.gods, { key: '煞', name: '煞方', en: 'Sha', dir: shaDir, sha: true }].forEach((g) => (byDir[g.dir] ||= []).push(g));
-  Object.entries(byDir).forEach(([dir, list]) => {
-    list.forEach((g, k) => {
-      const [x, y] = P(132, A.dirAngle(dir) + (k - (list.length - 1) / 2) * 14);
-      const label = E ? `${g.en} · ${en.dir(dir)}` : `${g.name} ${dir}`;
-      s += `<g class="god${g.sha ? ' sha' : ''}"><title>${esc(label)}</title><circle cx="${x}" cy="${y}" r="11.5"/><text x="${x}" y="${y}">${E ? GOD_KEY_EN[g.key] : g.key}</text></g>`;
-    });
-  });
-
-  // hours ring
-  day.times.forEach((t) => {
-    const mid = hourAngle(t.i);
-    // name above, clock range below, so the side segments don't collide
-    const [cx, cy] = P(179, mid);
-    const name = E ? BRANCH_ANIMAL[t.zhi] : t.zhi;
-    const aria = E
-      ? `${name} hour, ${t.range}, ${LUCK_EN[t.luck].toLowerCase()}, ${gloss(t.tianShen)}`
-      : `${t.zhi}时 ${t.range} ${t.luck} ${t.tianShen}`;
-    s += `<g class="hr ${t.luck === '吉' ? 'good' : 'bad'}" data-i="${t.i}" tabindex="0" role="button" aria-pressed="${t.i === sel}" aria-label="${esc(aria)}">
-      <path d="${sector(152, 206, mid - 15, mid + 15)}"/>
-      <text class="hz" x="${cx}" y="${cy - 8}">${name}</text><text class="hn" x="${cx}" y="${cy + 14}">${t.range}</text></g>`;
-  });
-  const ms = hourAngle(sel);
-  s += `<path class="hr-sel" d="${sector(152, 206, ms - 15, ms + 15)}"/>`;
-
-  // centre: the day pillar
-  const [stem, branch] = [...day.ganzhi.day];
-  s += `<circle class="hub" cx="${C}" cy="${C}" r="66"/><circle class="hub-in" cx="${C}" cy="${C}" r="58"/>
-    <text class="hub-gz" x="${C}" y="${C - 15}">${esc(E ? en.stem(stem) : stem)}</text>
-    <text class="hub-gz" x="${C}" y="${C + 19}">${esc(E ? en.branch(branch) : branch)}</text>`;
-
+  const cells = day.times
+    .map((t) => {
+      const name = E ? BRANCH_ANIMAL[t.zhi] : t.zhi;
+      const aria = E
+        ? `${name} hour, ${t.range}, ${LUCK_EN[t.luck].toLowerCase()}, ${gloss(t.tianShen)}`
+        : `${t.zhi}时 ${t.range} ${t.luck} ${t.tianShen}`;
+      return `<button type="button" class="hr ${isGood(t.luck) ? 'good' : 'bad'}" data-i="${t.i}" aria-pressed="${t.i === sel}" aria-label="${esc(aria)}">
+        <b class="hz" lang="${E ? 'en' : zhLang()}">${esc(name)}</b><span class="hn">${t.range}</span><span class="hl">${esc(E ? LUCK_EN[t.luck] : t.luck)}</span></button>`;
+    })
+    .join('');
+  let needle = '';
   if (showNow) {
     const n = new Date();
-    const a = (n.getHours() + n.getMinutes() / 60 - 12) * 15;
-    const [x1, y1] = P(146, a), [x2, y2] = P(210, a);
-    s += `<g class="now-tick"><line class="halo" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle cx="${x1}" cy="${y1}" r="3.5"/></g>`;
+    const pos = (((n.getHours() + 1) % 24) + n.getMinutes() / 60) / 24;
+    needle = `<i class="now" style="--at:${(pos * 100).toFixed(2)}%" aria-hidden="true"></i>`;
   }
-  return `<svg viewBox="0 0 420 420" role="group" aria-label="${E ? 'Hours and directions' : '时辰与方位'}">${s}</svg>`;
+  return `<div class="ribbon" role="group" aria-label="${E ? 'Double hours' : '十二时辰'}">${cells}${needle}</div>
+    <div class="hour" id="hour" aria-live="polite">${hourHTML(day, sel)}</div>`;
 }
 
 function hourHTML(day, i) {
@@ -256,21 +202,67 @@ function hourHTML(day, i) {
   const t = day.times[i];
   const [s, e] = t.range.split('–');
   return `
-    <header>
-      <b class="h-zhi">${E ? `${BRANCH_ANIMAL[t.zhi]} hour` : `${t.zhi}时`}</b>
-      <span class="h-range">${s}:00 – ${e}:00</span>
-      <span class="h-gz">${esc(gz(t.ganZhi))}</span>
+    <header class="h-head">
+      <h3>${E ? `${BRANCH_ANIMAL[t.zhi]} hour` : `${t.zhi}时`}</h3>
+      <span class="h-range">${s}:00–${e}:00</span>
       ${luck(t.luck)}
+      <span class="h-line">${esc(gz(t.ganZhi))}, ${esc(term(t.tianShen))}, ${clashHTML(t.chong)}, ${shaHTML(t.sha)}</span>
     </header>
-    <p class="h-line">${esc(term(t.tianShen))} <span class="dim">${esc(term(t.pathType))}</span> · ${clashHTML(t.chong)} · ${shaHTML(t.sha)}</p>
-    <div class="mini yi"><span class="m">${E ? 'Do' : '宜'}</span><ul>${termList(t.yi, 'yi', 'hour')}</ul></div>
-    <div class="mini ji"><span class="m">${E ? 'Avoid' : '忌'}</span><ul>${termList(t.ji, 'ji', 'hour')}</ul></div>`;
+    <div class="h-lists">
+      <div class="yj yi">${seal('yi', 'sm')}<ul>${termList(t.yi, 'yi', 'hour')}</ul></div>
+      <div class="yj ji">${seal('ji', 'sm')}<ul>${termList(t.ji, 'ji', 'hour')}</ul></div>
+    </div>`;
+}
+
+function selectHour(i) {
+  state.hour = i;
+  document.querySelectorAll('#hoursBody .hr').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
+  $('#hour').innerHTML = out(hourHTML(state.day, i));
+}
+
+// ── the direction plate: eight trigrams, south at the top ──────────
+const C = 150;
+const P = (r, deg) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [+(C + r * Math.cos(a)).toFixed(2), +(C + r * Math.sin(a)).toFixed(2)];
+};
+const oct = (r) => A.DIRS.map((d) => P(r, A.dirAngle(d) - 22.5).join(',')).join(' ');
+const wedge = (r1, r2, a) => {
+  const pts = [P(r2, a - 22.5), P(r2, a + 22.5), P(r1, a + 22.5), P(r1, a - 22.5)];
+  return `M${pts.map((p) => p.join(' ')).join('L')}Z`;
+};
+
+function plateSVG(day) {
+  const E = isEn();
+  const shaDir = A.normDir(day.sha);
+  let s = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6"/></pattern></defs>`;
+  s += `<path class="sha-seg" d="${wedge(58, 142, A.dirAngle(shaDir))}"/>`;
+  s += `<polygon class="oct" points="${oct(142)}"/><polygon class="oct in" points="${oct(58)}"/>`;
+  A.DIRS.forEach((d) => {
+    const a = A.dirAngle(d);
+    const [x1, y1] = P(58, a - 22.5), [x2, y2] = P(142, a - 22.5);
+    const [nx, ny] = P(124, a), [tx, ty] = P(72, a);
+    s += `<line class="spoke" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
+      <text class="dn" x="${nx}" y="${ny}">${E ? DIR_SHORT[d] : d}</text><text class="tg" x="${tx}" y="${ty}">${A.TRIGRAMS[d]}</text>`;
+  });
+  const byDir = {};
+  [...day.gods, { key: '煞', name: '煞方', en: 'Sha', dir: shaDir, sha: true }].forEach((g) => (byDir[g.dir] ||= []).push(g));
+  Object.entries(byDir).forEach(([dir, list]) => {
+    list.forEach((g, k) => {
+      const [x, y] = P(98, A.dirAngle(dir) + (k - (list.length - 1) / 2) * 15);
+      const label = E ? `${g.en}, ${en.dir(dir)}` : `${g.name} ${dir}`;
+      s += `<g class="god${g.sha ? ' sha' : ''}"><title>${esc(label)}</title><circle cx="${x}" cy="${y}" r="11"/><text x="${x}" y="${y}">${E ? GOD_KEY_EN[g.key] : g.key}</text></g>`;
+    });
+  });
+  const [stem, branch] = [...day.ganzhi.day];
+  s += `<text class="hub" x="${C}" y="${C - 13}">${esc(E ? en.stem(stem) : stem)}</text><text class="hub" x="${C}" y="${C + 15}">${esc(E ? en.branch(branch) : branch)}</text>`;
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="${E ? 'Directions of the gods today, south at the top' : '今日诸神方位，上南下北'}">${s}</svg>`;
 }
 
 function legendHTML(day) {
   const E = isEn();
   const row = (key, name, enName, dir, cls = '') =>
-    `<li><i class="dot${cls}">${E ? GOD_KEY_EN[key] : key}</i>${esc(E ? enName : name)} <b>${esc(dirName(dir))}</b></li>`;
+    `<li><i class="dot${cls}">${E ? GOD_KEY_EN[key] : key}</i><span>${esc(E ? enName : name)}</span><b>${esc(dirName(dir))}</b></li>`;
   return `<ul class="legend">${day.gods.map((g) => row(g.key, g.name, g.en, g.dir)).join('')}${row('煞', '煞方', 'Sha', A.normDir(day.sha), ' sha')}</ul>`;
 }
 
@@ -278,71 +270,52 @@ function almanacHTML(day) {
   const E = isEn();
   const jq = day.jieqi;
   const hou = (jq.hou.split(' ')[1] || '').trim();
-  const { year, month, day: dayGz } = day.ganzhi;
   const star = day.nineStar;
   const facts = E
     ? [
-        ['Pillars', `${en.ganZhi(year)} year · ${en.ganZhi(month)} month · ${en.ganZhi(dayGz)} day`, 'wide'],
-        ['Day deity', `${esc(term(day.tianShen))} ${luck(day.pathType)}`],
-        ['Day officer', `${esc(gloss(day.zhiXing))} day`],
-        ['Clash', `${clashHTML(day.chong)} · ${shaHTML(day.sha)}`],
         ['Na yin', esc(en.nayin(day.nayin))],
-        ['Mansion', `${esc(en.xiu(day.xiu.name))} <small>${esc(en.luminary(day.xiu.luminary))} · ${esc(en.beast(day.xiu.beast))}</small> ${luck(day.xiu.luck)}`],
+        ['Mansion', `${esc(en.xiu(day.xiu.name))} ${luck(day.xiu.luck)}<small>${esc(en.luminary(day.xiu.luminary))}, ${esc(en.beast(day.xiu.beast))}</small>`],
         ['Flying star', esc(en.nineStar(star))],
         ['Fetal god', esc(en.tai(day.tai))],
         ['Moon', `${moonSVG(day.moon.day)} ${esc(en.moon(day.moon.name))}`],
-        ['Solar term', `${esc(term(jq.current))} · ${esc(en.hou(hou))}: ${esc(en.wuHou(jq.wuHou))}
-          <span class="next">Next: ${esc(term(jq.next.name))}, ${jq.next.d} ${MONTH_EN[jq.next.m - 1]} · ${jq.next.days === 1 ? 'tomorrow' : `in ${jq.next.days} days`}</span>`, 'wide'],
+        ['Solar term', `${esc(term(jq.current))}, ${esc(en.hou(hou).toLowerCase())}<small>${esc(en.wuHou(jq.wuHou))}</small>`],
         ["Peng Zu's taboos", day.pengZu.map((l) => esc(en.pengZu(l))).join('<br>'), 'wide'],
       ]
     : [
-        ['干支', `${esc(year)}年 ${esc(month)}月 ${esc(dayGz)}日`, 'wide'],
-        ['值神', `${esc(day.tianShen)} ${luck(day.pathType)}`],
-        ['建除', `${esc(day.zhiXing)}日`],
-        ['冲煞', `${clashHTML(day.chong)} ${shaHTML(day.sha)}`],
         ['纳音', esc(day.nayin)],
         ['星宿', `<details><summary>${esc(day.xiu.full)} ${luck(day.xiu.luck)}</summary><p>${esc(day.xiu.song)}</p></details>`],
         ['九星', esc(star.num + star.colour + star.element)],
         ['胎神', esc(day.tai)],
         ['月相', `${moonSVG(day.moon.day)} ${esc(day.moon.name)}`],
-        ['节气', `${esc(jq.current)} ${esc(hou)} · ${esc(jq.wuHou)}
-          <span class="next">下一节气 ${esc(jq.next.name)} ${jq.next.m}月${jq.next.d}日 · ${jq.next.days === 1 ? '明日' : `${cnNum(jq.next.days)}天后`}</span>`, 'wide'],
+        ['节气', `${esc(jq.current)}${esc(hou)}<small>${esc(jq.wuHou)}</small>`],
         ['彭祖百忌', day.pengZu.map(esc).join('<br>'), 'wide'],
       ];
-  const spirits = (list) => list.map((x) => `<span>${esc(E ? en.shensha(x) : x)}</span>`).join('');
+  const spirits = (list) => list.map((x) => `<li>${esc(E ? en.shensha(x) : x)}</li>`).join('');
   return `
     <div class="al">
-      <div class="pan-col">
-        <figure class="pan" id="pan">${dialSVG(day, state.hour, sameDay(day, todayYmd()))}</figure>
-        ${legendHTML(day)}
-        <div class="hour" id="hour" aria-live="polite">${hourHTML(day, state.hour)}</div>
-      </div>
-      <dl class="facts">
-        ${facts.map(([label, html, cls]) => `<div class="fact${cls ? ` ${cls}` : ''}"><dt>${label}</dt><dd>${html}</dd></div>`).join('')}
-      </dl>
-      <div class="shensha">
-        <section><h3>${E ? 'Lucky stars' : '吉神宜趋'}</h3><p>${spirits(day.jiShen)}</p></section>
-        <section><h3>${E ? 'Baleful stars' : '凶煞宜忌'}</h3><p>${spirits(day.xiongSha)}</p></section>
+      <figure class="plate">
+        ${plateSVG(day)}
+        <figcaption>${legendHTML(day)}</figcaption>
+      </figure>
+      <div class="al-text">
+        <dl class="facts">
+          ${facts.map(([label, html, cls]) => `<div class="fact${cls ? ` ${cls}` : ''}"><dt>${label}</dt><dd>${html}</dd></div>`).join('')}
+        </dl>
+        <div class="shensha">
+          <section class="good"><h3>${E ? 'Lucky stars' : '吉神宜趋'}</h3><ul>${spirits(day.jiShen)}</ul></section>
+          <section class="bad"><h3>${E ? 'Baleful stars' : '凶煞宜忌'}</h3><ul>${spirits(day.xiongSha)}</ul></section>
+        </div>
       </div>
     </div>`;
-}
-
-function selectHour(i) {
-  state.hour = i;
-  const pan = $('#pan');
-  pan.querySelectorAll('.hr').forEach((g) => g.setAttribute('aria-pressed', String(+g.dataset.i === i)));
-  const a = hourAngle(i);
-  pan.querySelector('.hr-sel').setAttribute('d', sector(152, 206, a - 15, a + 15));
-  $('#hour').innerHTML = out(hourHTML(state.day, i));
 }
 
 // ── month grid ──────────────────────────────────────────────────────
 const lunarYearsEn = (years) =>
   years.length > 1
-    ? years.map((x) => `${en.ganZhi(x.ganZhi)} (${gloss(x.zodiac)})`).join(' – ')
+    ? years.map((x) => `${en.ganZhi(x.ganZhi)} (${gloss(x.zodiac)})`).join(' to ')
     : `${en.ganZhi(years[0].ganZhi)}, Year of the ${gloss(years[0].zodiac)}`;
 const lunarMonthsEn = (months) =>
-  `${months.map((x) => `${x.leap ? 'leap ' : ''}${en.ordinal(x.num)}`).join(' – ')} month${months.length > 1 ? 's' : ''}`;
+  `${months.map((x) => `${x.leap ? 'leap ' : ''}${en.ordinal(x.num)}`).join(' and ')} month${months.length > 1 ? 's' : ''}`;
 
 function renderChips() {
   $('#activities').innerHTML = out(
@@ -359,19 +332,19 @@ function renderMonth(animate = false) {
   const today = todayYmd();
   const act = state.activity;
 
-  $('#monthTitle').innerHTML = out(`<span class="mt-m">${E ? MONTH_EN[m - 1] : monthZh(m)}</span><span class="mt-yr">${y}</span>`);
+  $('#monthTitle').innerHTML = out(E ? `${MONTH_EN[m - 1]} <span>${y}</span>` : `${monthZh(m)} <span>${y}</span>`);
   $('#monthLunar').innerHTML = out(
     E
-      ? `Lunar ${esc(lunarYearsEn(mo.years))} · ${esc(lunarMonthsEn(mo.months))}`
-      : `农历${mo.lunarYears.map(esc).join(' — ')} · ${mo.lunarMonths.map(esc).join(' — ')}`,
+      ? `Lunar ${esc(lunarYearsEn(mo.years))}, ${esc(lunarMonthsEn(mo.months))}`
+      : `农历${mo.lunarYears.map(esc).join('至')} · ${mo.lunarMonths.map(esc).join('至')}`,
   );
 
   let count = 0;
   const head = [...WEEK_ZH]
-    .map((w, i) => `<div class="wd${i === 0 || i === 6 ? ' we' : ''}" aria-hidden="true"><b>${E ? WEEK_EN[i].slice(0, 3) : w}</b></div>`)
+    .map((w, i) => `<div class="wd${i === 0 ? ' sun' : ''}" aria-hidden="true">${E ? WEEK_EN[i].slice(0, 3) : w}</div>`)
     .join('');
   const cells = mo.cells
-    .map((c, idx) => {
+    .map((c) => {
       const v = A.verdict(c, act);
       if (v === 'good' && c.inMonth) count++;
       const sel = sameDay(c, state.sel);
@@ -380,7 +353,7 @@ function renderMonth(animate = false) {
         c.inMonth ? '' : 'out',
         sameDay(c, today) ? 'today' : '',
         sel ? 'sel' : '',
-        c.huang ? 'huang' : 'hei',
+        c.huang ? 'huang' : '',
         c.week === 0 || c.festivals.length || c.jieqi ? 'red' : '',
         c.lunarFirst ? 'first' : '',
         v || '',
@@ -394,8 +367,9 @@ function renderMonth(animate = false) {
       const aria = E
         ? `${WEEK_EN[c.week]} ${c.d} ${MONTH_EN[c.m - 1]}, lunar ${en.lunarMonth(c.lunarMonthNum, c.leap)} day ${c.lunarDayNum}${c.label ? `, ${term(c.label)}` : ''}, ${c.huang ? 'yellow path' : 'black path'}${v === 'good' ? `, good for ${gloss(act).toLowerCase()}` : v === 'bad' ? `, avoid ${gloss(act).toLowerCase()}` : ''}`
         : `${c.m}月${c.d}日 星期${WEEK_ZH[c.week]}，农历${c.lunarMonth}${c.lunarDay}${c.label ? `，${c.label}` : ''}，${c.huang ? '黄道' : '黑道'}${v === 'good' ? `，宜${act}` : v === 'bad' ? `，忌${act}` : ''}`;
-      return `<button type="button" class="${cls}" data-iso="${c.iso}" aria-label="${esc(aria)}"${sel ? ' aria-current="date"' : ''} style="--i:${idx}">
-        <span class="n">${c.d}</span>${label}<i class="path" aria-hidden="true"></i></button>`;
+      const verdictMark = v ? `<b class="vm" aria-hidden="true">${v === 'good' ? '宜' : '忌'}</b>` : '';
+      return `<button type="button" class="${cls}" data-iso="${c.iso}" aria-label="${esc(aria)}"${sel ? ' aria-current="date"' : ''}>
+        <span class="n">${c.d}</span>${label}${verdictMark}</button>`;
     })
     .join('');
   const grid = $('#grid');
@@ -407,13 +381,13 @@ function renderMonth(animate = false) {
     act
       ? E
         ? `<b>${count}</b> good ${days} this month for ${esc(gloss(act).toLowerCase())}`
-        : `本月宜${esc(act)} <b>${count}</b> 天`
+        : `本月宜${esc(act)}的日子 <b>${count}</b> 天`
       : E
-        ? 'Pick one to light up the good days'
-        : '选一项，看本月哪几天适宜',
+        ? 'Pick an activity to see which days suit it.'
+        : '选一项，看本月哪几天适宜。',
   );
-  const actIndex = String(A.ACTIVITIES.indexOf(act));
-  document.querySelectorAll('#activities .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.a === actIndex)));
+  const ai = String(A.ACTIVITIES.indexOf(act));
+  document.querySelectorAll('#activities .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.a === ai)));
 }
 
 // ── 宜忌 explained: a hover card, and a dialog on click ─────────────
@@ -437,9 +411,7 @@ function placeTip(btn) {
   const x = Math.max(10, Math.min(r.left + r.width / 2 - w / 2, vw - w - 10));
   const above = r.top - h - 12 >= 8;
   el.style.left = `${x}px`;
-  el.style.top = `${above ? r.top - h - 12 : r.bottom + 12}px`;
-  el.style.setProperty('--arrow', `${Math.max(16, Math.min(r.left + r.width / 2 - x, w - 16))}px`);
-  el.classList.toggle('below', !above);
+  el.style.top = `${above ? r.top - h - 10 : r.bottom + 10}px`;
 }
 function showTip(btn) {
   clearTimeout(tip.timer);
@@ -472,7 +444,7 @@ function dialogHTML(t, kind, scope) {
   if (scope === 'hour') {
     const h = day.times[state.hour];
     const [s, e] = h.range.split('–');
-    when = E ? `for the ${BRANCH_ANIMAL[h.zhi]} hour (${s}:00 – ${e}:00)` : `${h.zhi}时（${s}:00–${e}:00）`;
+    when = E ? `for the ${BRANCH_ANIMAL[h.zhi]} hour (${s}:00–${e}:00)` : `${h.zhi}时（${s}:00–${e}:00）`;
   } else {
     when = E ? (isToday ? 'today' : `on ${day.d} ${MONTH_EN[day.m - 1]}`) : isToday ? '今天' : `${day.m}月${day.d}日`;
   }
@@ -498,7 +470,7 @@ function dialogHTML(t, kind, scope) {
           .join('')}</div>`
       : `<p class="gd-none">${E ? 'No day this month lists it under Do.' : '本月没有哪一天把它列为「宜」。'}</p>`;
     days = `<section class="dlg-days">
-      <h3>${icon('calendar-days')}${E ? `Good days for it in ${MONTH_EN[day.m - 1]}` : `${day.m}月宜${esc(name)}的日子`}${good.length ? ` <b>${good.length}</b>` : ''}</h3>
+      <h3>${E ? `Good days for it in ${MONTH_EN[day.m - 1]}` : `${day.m}月宜${esc(name)}的日子`}${good.length ? ` <b>${good.length}</b>` : ''}</h3>
       ${list}
     </section>`;
   }
@@ -506,14 +478,13 @@ function dialogHTML(t, kind, scope) {
   return `
     <button type="button" class="dlg-x" data-close aria-label="${esc(ui('close'))}">${icon('x')}</button>
     <header class="dlg-head">
-      <span class="dlg-seal ${kind}">${icon(a.icon)}</span>
+      <span class="dlg-icon ${kind}">${icon(a.icon)}</span>
       <div>
         <p class="dlg-cat">${esc(CATS[a.cat][L])}</p>
-        <h2 id="actTitle">${esc(name)}</h2>
-        ${E ? `<p class="dlg-zh" lang="zh-Hans">${esc(t)}</p>` : ''}
+        <h2 id="actTitle">${esc(name)}${E ? ` <span class="dlg-zh" lang="zh-Hans">${esc(t)}</span>` : ''}</h2>
       </div>
     </header>
-    <p class="dlg-verdict ${kind}"><span class="m">${E ? (yi ? 'Do' : 'Avoid') : yi ? '宜' : '忌'}</span><span>${esc(verdict)}</span></p>
+    <p class="dlg-verdict ${kind}">${seal(kind, 'sm')}<span>${esc(verdict)}</span></p>
     <dl class="dlg-def">
       <div><dt>${esc(ui('actThen'))}</dt><dd>${esc(a[L].was)}</dd></div>
       <div><dt>${esc(ui('actToday'))}</dt><dd>${esc(a[L].now)}</dd></div>
@@ -572,18 +543,23 @@ function wireActs() {
 }
 
 // ── navigation ──────────────────────────────────────────────────────
+function renderHours() {
+  const day = state.day;
+  const isToday = sameDay(day, todayYmd());
+  $('#hoursBody').innerHTML = out(hoursHTML(day, state.hour, isToday));
+  const good = day.times.filter((t) => isGood(t.luck)).length;
+  $('#hoursNote').innerHTML = out(isEn() ? `${good} of 12 hours are good` : `十二时辰中 ${good} 个吉时`);
+}
+
 function renderDay(dir) {
   const E = isEn();
   const day = state.day;
   turnPage(dir, out(sheetHTML(day)));
-  $('#almanac').innerHTML = out(almanacHTML(day));
+  renderHours();
+  $('#almanacBody').innerHTML = out(almanacHTML(day));
   $('#yearInfo').innerHTML = out(
-    E
-      ? `<b>${esc(en.ganZhi(day.lunar.yearGanZhi))}</b> Year of the ${esc(gloss(day.lunar.zodiac))}`
-      : `<b>${esc(day.lunar.yearGanZhi)}</b>${esc(day.lunar.zodiac)}年`,
+    E ? `${esc(en.ganZhi(day.lunar.yearGanZhi))}, Year of the ${esc(gloss(day.lunar.zodiac))}` : `${esc(day.lunar.yearGanZhi)}${esc(day.lunar.zodiac)}年`,
   );
-  $('#bxVol').textContent = out(`卷${cnNum(day.m)}`);
-  $('#bxPage').textContent = cnNum(day.d);
   $('#picker').value = day.iso;
   $('#todayBtn').classList.toggle('is-today', sameDay(state.sel, todayYmd()));
   document.title = out(
@@ -697,18 +673,9 @@ function init() {
 
   wireActs();
 
-  const almanac = $('#almanac');
-  almanac.addEventListener('click', (e) => {
+  $('#hoursBody').addEventListener('click', (e) => {
     const hr = e.target.closest('.hr');
     if (hr) selectHour(+hr.dataset.i);
-  });
-  almanac.addEventListener('keydown', (e) => {
-    const hr = e.target.closest('.hr');
-    if (!hr) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      selectHour(+hr.dataset.i);
-    }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -725,13 +692,13 @@ function init() {
     if (d && !sameDay(d, state.sel)) jump(d);
   });
 
-  // Keep the dial's clock hand honest while the page is open.
+  // Keep the hour needle honest while the page is open.
   setInterval(() => {
     if (!state.day || !sameDay(state.sel, todayYmd())) return;
-    const pan = $('#pan');
-    const focused = document.activeElement?.closest?.('.hr')?.dataset.i;
-    pan.innerHTML = out(dialSVG(state.day, state.hour, true));
-    if (focused != null) pan.querySelector(`.hr[data-i="${focused}"]`)?.focus();
+    const now = $('#hoursBody .now');
+    if (!now) return;
+    const n = new Date();
+    now.style.setProperty('--at', `${(((((n.getHours() + 1) % 24) + n.getMinutes() / 60) / 24) * 100).toFixed(2)}%`);
   }, 60_000);
 
   go(state.sel, 0);

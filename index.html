@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>通胜 · 每日黄历</title>
   <meta name="description" content="通胜：每日黄历，农历日期、宜忌、冲煞、时辰吉凶与喜神财神方位。">
-  <meta name="theme-color" content="#bf3a20">
+  <meta name="theme-color" content="#EEF0EB">
   <meta property="og:title" content="通胜 · Tung Shing">
   <meta property="og:description" content="每日黄历 · The Chinese almanac for every day, in 简体, 繁體 and English.">
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
@@ -13,102 +13,98 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- 霞鹜文楷 LXGW WenKai sets every Chinese character in Kai (楷体). The font is
+  <!-- 霞鹜文楷 LXGW WenKai sets every almanac word in Kai (楷体). The font is
        split by character range, so the page downloads only the pieces it shows. -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-regular.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-bold.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+  <!-- Instrument Sans: the interface, and (at its narrowest width) the tear-off numeral. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-  <!-- Woodblock grain: a slight wobble applied to printed numerals and seals. -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <filter id="woodblock" x="-5%" y="-5%" width="110%" height="110%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-  </svg>
-
   <!-- Text marked data-t / data-ta is replaced from assets/js/i18n.js in the chosen language. -->
   <a class="skip" href="#sheet" data-t="skip">跳到今日</a>
 
-  <div class="frame">
-    <header class="masthead">
-      <a class="seal" href="./" data-ta="aria-label:sealLabel" aria-label="通胜 · 回到今日">
-        <span data-t="seal1">通</span><span data-t="seal2">胜</span>
-      </a>
-      <div class="title">
-        <h1 data-t="title">通胜</h1>
-        <p class="sub" data-t="sub">日日宜忌 · 时辰吉凶</p>
-      </div>
-      <p class="year-info" id="yearInfo"></p>
-      <div class="controls">
-        <nav class="date-nav" data-ta="aria-label:dateNav" aria-label="日期">
-          <button class="btn icon" id="prevDay" type="button" data-ta="aria-label:prevDay" aria-label="前一日">‹</button>
-          <button class="btn today" id="todayBtn" type="button" data-t="today">今日</button>
-          <button class="btn icon" id="nextDay" type="button" data-ta="aria-label:nextDay" aria-label="后一日">›</button>
-          <label class="picker">
-            <span class="sr" data-t="pickDate">选择日期</span>
-            <input type="date" id="picker" min="1901-01-01" max="2099-12-31">
-          </label>
-        </nav>
-        <!-- Each option is written in its own script, so these labels are never converted. -->
-        <div class="langs" id="langs" role="group" data-ta="aria-label:language" aria-label="语言">
-          <button type="button" data-lang="hans" lang="zh-Hans" title="简体中文" aria-pressed="true">简</button>
-          <button type="button" data-lang="hant" lang="zh-Hant" title="繁體中文" aria-pressed="false">繁</button>
-          <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
-        </div>
-      </div>
-    </header>
+  <header class="top">
+    <a class="brand" href="./" data-ta="aria-label:sealLabel" aria-label="通胜 · 回到今日">
+      <span class="brand-seal" aria-hidden="true"><span data-t="seal1">通</span><span data-t="seal2">胜</span></span>
+      <span class="brand-text">
+        <span class="brand-name" data-t="title">通胜</span>
+        <span class="brand-year" id="yearInfo"></span>
+      </span>
+    </a>
+    <nav class="date-nav" data-ta="aria-label:dateNav" aria-label="日期">
+      <button class="btn icon" id="prevDay" type="button" data-ta="aria-label:prevDay" aria-label="前一日"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+      <button class="btn today" id="todayBtn" type="button" data-t="today">今日</button>
+      <button class="btn icon" id="nextDay" type="button" data-ta="aria-label:nextDay" aria-label="后一日"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+      <label class="picker">
+        <span class="sr" data-t="pickDate">选择日期</span>
+        <input type="date" id="picker" min="1901-01-01" max="2099-12-31">
+      </label>
+    </nav>
+    <!-- Each option is written in its own script, so these labels are never converted. -->
+    <div class="langs" id="langs" role="group" data-ta="aria-label:language" aria-label="语言">
+      <button type="button" data-lang="hans" lang="zh-Hans" title="简体中文" aria-pressed="true">简</button>
+      <button type="button" data-lang="hant" lang="zh-Hant" title="繁體中文" aria-pressed="false">繁</button>
+      <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
+    </div>
+  </header>
 
-    <main class="spread">
-      <section class="sheet-wrap" data-ta="aria-label:sheetRegion" aria-label="日历页">
-        <article class="sheet" id="sheet" tabindex="-1"></article>
-      </section>
+  <main class="page">
+    <article class="sheet" id="sheet" tabindex="-1" data-ta="aria-label:sheetRegion" aria-label="日历页"></article>
 
-      <div class="banxin" aria-hidden="true">
-        <svg class="yuwei" viewBox="0 0 40 22"><path d="M0 0H40V20L20 11L0 20Z"/></svg>
-        <span class="bx-title" data-t="bxTitle">通胜</span>
-        <span class="bx-vol" id="bxVol"></span>
-        <svg class="yuwei flip" viewBox="0 0 40 22"><path d="M0 0H40V20L20 11L0 20Z"/></svg>
-        <span class="bx-page" id="bxPage"></span>
-      </div>
+    <section class="hours" id="hours" aria-labelledby="hoursTitle">
+      <header class="sec-head">
+        <h2 id="hoursTitle" data-t="hoursTitle">时辰吉凶</h2>
+        <p class="sec-note" id="hoursNote"></p>
+      </header>
+      <div id="hoursBody"></div>
+    </section>
 
-      <section class="almanac" id="almanac" data-ta="aria-label:almanacRegion" aria-label="通胜详解"></section>
-    </main>
+    <section class="almanac" id="almanac" aria-labelledby="almanacTitle">
+      <header class="sec-head">
+        <h2 id="almanacTitle" data-t="almanacTitle">今日详解</h2>
+      </header>
+      <div id="almanacBody"></div>
+    </section>
 
-    <section class="month" id="month" data-ta="aria-label:monthRegion" aria-label="月历">
+    <section class="month" id="month" aria-labelledby="monthTitle">
       <header class="month-head">
-        <button class="btn icon" id="prevMonth" type="button" data-ta="aria-label:prevMonth" aria-label="上月">‹</button>
-        <h2 id="monthTitle"></h2>
-        <button class="btn icon" id="nextMonth" type="button" data-ta="aria-label:nextMonth" aria-label="下月">›</button>
-        <p class="month-lunar" id="monthLunar"></p>
+        <div class="month-name">
+          <h2 id="monthTitle"></h2>
+          <p class="month-lunar" id="monthLunar"></p>
+        </div>
+        <div class="month-nav">
+          <button class="btn icon" id="prevMonth" type="button" data-ta="aria-label:prevMonth" aria-label="上月"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+          <button class="btn icon" id="nextMonth" type="button" data-ta="aria-label:nextMonth" aria-label="下月"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+        </div>
       </header>
       <div class="zeri">
-        <p class="zeri-label" data-t="zeri">择日</p>
-        <div class="zeri-chips" id="activities" role="group" data-ta="aria-label:zeri" aria-label="择日"></div>
+        <p class="zeri-label" id="zeriLabel" data-t="zeri">择日</p>
+        <div class="zeri-chips" id="activities" role="group" aria-labelledby="zeriLabel"></div>
         <p class="zeri-result" id="zeriResult" aria-live="polite"></p>
       </div>
       <div class="grid" id="grid"></div>
+      <p class="grid-key"><span class="k-huang" data-t="keyHuang">黄道日</span><span class="k-today" data-t="keyToday">今天</span></p>
     </section>
 
     <section class="primer" aria-labelledby="primerTitle">
       <h2 id="primerTitle" data-t="primerTitle">读法</h2>
-      <ol>
-        <li><h3 data-t="p1h">宜 · 忌</h3><p data-t="p1"></p></li>
-        <li><h3 data-t="p2h">黄道 · 黑道</h3><p data-t="p2"></p></li>
-        <li><h3 data-t="p3h">建除</h3><p data-t="p3"></p></li>
-        <li><h3 data-t="p4h">冲 · 煞</h3><p data-t="p4"></p></li>
-        <li><h3 data-t="p5h">时辰</h3><p data-t="p5"></p></li>
-        <li><h3 data-t="p6h">方位</h3><p data-t="p6"></p></li>
-      </ol>
+      <dl>
+        <div><dt data-t="p1h">宜 · 忌</dt><dd data-t="p1"></dd></div>
+        <div><dt data-t="p2h">黄道 · 黑道</dt><dd data-t="p2"></dd></div>
+        <div><dt data-t="p3h">建除</dt><dd data-t="p3"></dd></div>
+        <div><dt data-t="p4h">冲 · 煞</dt><dd data-t="p4"></dd></div>
+        <div><dt data-t="p5h">时辰</dt><dd data-t="p5"></dd></div>
+        <div><dt data-t="p6h">方位</dt><dd data-t="p6"></dd></div>
+      </dl>
     </section>
+  </main>
 
-    <footer class="colophon">
-      <p data-t="colophon1"></p>
-      <p data-t="colophon2">仅供民俗文化参考</p>
-    </footer>
-  </div>
+  <footer class="colophon">
+    <p data-t="colophon1"></p>
+    <p data-t="colophon2">仅供民俗文化参考</p>
+  </footer>
 
   <p class="sr" id="announce" aria-live="polite"></p>
 

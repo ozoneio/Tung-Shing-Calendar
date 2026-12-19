@@ -12,5 +12,6 @@
   "devDependencies": {
     "lucide-static": "^1.90.0",
     "opencc-js": "^1.0.5"
-  }
+  },
+  "packageManager": "pnpm@12.14.0"
 }

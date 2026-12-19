@@ -1,7 +1,7 @@
 // Builds assets/js/icons.js: an SVG sprite of the Lucide icons the page uses.
 //
-//   npm install           (once, for the lucide-static dev dependency)
-//   npm run build:icons   (after changing an icon in assets/js/activities.js)
+//   pnpm install           (once, for the lucide-static dev dependency)
+//   pnpm build:icons   (after changing an icon in assets/js/activities.js)
 //
 // Only the icons named in activities.js are kept, so the page carries a few
 // dozen symbols rather than the whole set. Lucide is ISC-licensed; its licence

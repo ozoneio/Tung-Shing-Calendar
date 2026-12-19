@@ -1,4 +1,4 @@
-// Run with: npm test   (or: node --test)
+// Run with: pnpm test   (or: node --test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -204,7 +204,7 @@ test('every 宜忌 item the page can print has an icon and an explanation', () =
 
 test('every icon the page uses is in the sprite', () => {
   const names = new Set([...Object.values(ACTS).map((a) => a.icon), ...UI_ICONS]);
-  for (const n of names) assert.ok(SPRITE.includes(`id="i-${n}"`), `icon ${n} missing: run npm run build:icons`);
+  for (const n of names) assert.ok(SPRITE.includes(`id="i-${n}"`), `icon ${n} missing: run pnpm build:icons`);
 });
 
 test('the 繁 table covers the explanations', () => {

@@ -1,8 +1,8 @@
 // What each 宜忌 activity meant, and what it comes to in everyday life today.
 // Shown in the hover card and the detail dialog. The zh text is simplified
 // Chinese; 繁 is converted from it like the rest of the page (rerun
-// npm run build:hant after editing). Icons are Lucide names: rerun
-// npm run build:icons after changing one.
+// pnpm build:hant after editing). Icons are Lucide names: rerun
+// pnpm build:icons after changing one.
 //
 // Each entry: [category, icon, zh then, zh today, en then, en today].
 

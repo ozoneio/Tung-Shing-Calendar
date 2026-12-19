@@ -53,7 +53,7 @@
 ES modules need a web server, so opening `index.html` straight from disk won't work.
 
 ```powershell
-npm run serve
+pnpm serve
 ```
 
 Then open <http://localhost:8137>. Any static server will do.
@@ -61,7 +61,7 @@ Then open <http://localhost:8137>. Any static server will do.
 ## Tests
 
 ```powershell
-npm test
+pnpm test
 ```
 
 Node's built-in test runner, no packages needed. The tests check known dates (Lunar New Year 2024–2026, solar-term boundaries), the hour and compass layout, the month grid, that every value the page can print has English and every 宜忌 item has an icon and an explanation across twelve years of output, that 简 → 繁 keeps the almanac readings, and how a first visit picks its language.
@@ -71,16 +71,16 @@ Node's built-in test runner, no packages needed. The tests check known dates (Lu
 繁 is converted from the simplified text as the page renders, using a small table (`assets/js/hant-data.js`, about 3.6 KB). The table is generated with [OpenCC](https://github.com/nk2028/opencc-js) from every string the page can show, and checked against OpenCC itself. After changing any Chinese text, regenerate it:
 
 ```powershell
-npm install
+pnpm install
 ```
 ```powershell
-npm run build:hant
+pnpm build:hant
 ```
 
 The plain-language explanations and icon names for each 宜忌 item live in `assets/js/activities.js`. Icons come from [Lucide](https://lucide.dev); after changing an icon name, rebuild the sprite:
 
 ```powershell
-npm run build:icons
+pnpm build:icons
 ```
 
 ## Deploy your own copy
